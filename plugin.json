@@ -1,0 +1,31 @@
+{
+  "id": "my-plugin",
+  "name": "My Custom Plugin",
+  "version": "1.0.0",
+  "description": "Custom extension for Config Studio built with official plugin template",
+  "author": "Author Name <author@example.com>",
+  "license": "MIT",
+  "icon": "puzzle",
+  "entry": "main.js",
+  "css": "style.css",
+  "styles": ["style.css"],
+  "permissions": [
+    "fs.read",
+    "fs.write",
+    "ui.panels",
+    "toolbar",
+    "contextmenu"
+  ],
+  "locales": {
+    "ru": {
+      "name": "Мой плагин",
+      "description": "Пользовательское расширение для Config Studio"
+    },
+    "en": {
+      "name": "My Custom Plugin",
+      "description": "Custom extension for Config Studio"
+    }
+  },
+  "minAppVersion": "2.3.6",
+  "tags": ["template", "custom"]
+}
