@@ -1,6 +1,6 @@
 {
   "name": "config-studio-docker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Docker & Compose Studio for Config Studio",
   "main": "main.js",
   "scripts": {

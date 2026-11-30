@@ -1,7 +1,7 @@
 {
   "id": "docker",
   "name": "Docker & Compose Studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Среда Docker Compose: неблокирующая проверка docker compose config со строчными предупреждениями, поддержка Local/SSH/Agent, правая Split-панель управления стеком и минимальный конструктор сервисов",
   "author": "Config Studio Team",
   "homepage": "https://github.com/config-studio/config-studio-docker",
@@ -57,5 +57,5 @@
       { "id": "add-service", "label": "Добавить сервис" }
     ]
   },
-  "minAppVersion": "2.3.6"
+  "minAppVersion": "2.3.12"
 }

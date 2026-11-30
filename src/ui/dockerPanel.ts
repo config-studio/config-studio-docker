@@ -50,7 +50,6 @@ export async function runComposeValidation(showToast = false): Promise<ComposeWa
   const content = model.getValue();
   const offlineWarnings = lintComposeOffline(content);
 
-  // Check if Docker is available on current target before running `docker compose config`
   const targets = await listExecTargets(PLUGIN_ID);
   const target = selectedTarget || targets[0];
   let cliWarnings: ComposeWarning[] = [];
@@ -73,7 +72,6 @@ export async function runComposeValidation(showToast = false): Promise<ComposeWa
   } catch (_) {}
 
   const allWarnings = [...offlineWarnings, ...cliWarnings];
-  // Strictly non-blocking Warning markers!
   const markers = allWarnings.map(w => ({
     startLineNumber: w.line,
     startColumn: w.column,
@@ -96,60 +94,48 @@ export async function runComposeValidation(showToast = false): Promise<ComposeWa
 
 export function openMinimalServiceModal(onUpdated?: () => void): void {
   const cs = (typeof window !== 'undefined' ? (window as any).ConfigStudio : undefined) || (globalThis as any).ConfigStudio;
-  const existing = document.getElementById('cs-docker-service-modal');
-  if (existing) existing.remove();
+  const modal = cs.ui.renderModal({
+    id: 'cs-docker-service-modal',
+    title: 'Конструктор сервиса Compose',
+    subtitle: 'Минимальная форма: name, image, network, volume',
+    size: 'md',
+    showFooter: true,
+    footerJustify: 'end'
+  });
 
-  const overlay = document.createElement('div');
-  overlay.id = 'cs-docker-service-modal';
-  overlay.className = 'fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4';
-
-  const card = document.createElement('div');
-  card.className = 'cs-docker-card max-w-md w-full rounded-2xl shadow-2xl border border-base-border overflow-hidden text-xs';
-  card.innerHTML = `
-    <div class="px-5 py-3.5 border-b border-base-border flex items-center justify-between bg-base-surface/90">
-      <div>
-        <h3 class="text-sm font-bold text-base-primary">Конструктор сервиса Compose</h3>
-        <p class="text-[11px] text-base-muted">Минимальная форма: name, image, network, volume</p>
-      </div>
-      <button id="dc-svc-close" class="p-1.5 rounded-lg text-base-muted hover:text-base-primary cursor-pointer">✕</button>
+  modal.bodyEl.className = 'p-5 space-y-3 text-xs';
+  modal.bodyEl.innerHTML = `
+    <div>
+      <label class="block text-[11px] text-[var(--text-muted)] mb-1">Имя сервиса (name) *</label>
+      <input id="dc-svc-name" type="text" placeholder="redis" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
     </div>
-    <div class="p-5 space-y-3">
-      <div>
-        <label class="block text-[11px] text-base-muted mb-1">Имя сервиса (name) *</label>
-        <input id="dc-svc-name" type="text" placeholder="redis" class="w-full px-3 py-1.5 rounded-lg bg-base-default border border-base-border text-base-primary outline-none" />
-      </div>
-      <div>
-        <label class="block text-[11px] text-base-muted mb-1">Образ (image) *</label>
-        <input id="dc-svc-image" type="text" placeholder="redis:7-alpine" class="w-full px-3 py-1.5 rounded-lg bg-base-default border border-base-border text-base-primary outline-none" />
-      </div>
-      <div>
-        <label class="block text-[11px] text-base-muted mb-1">Сеть (network)</label>
-        <input id="dc-svc-net" type="text" placeholder="app-net" class="w-full px-3 py-1.5 rounded-lg bg-base-default border border-base-border text-base-primary outline-none" />
-      </div>
-      <div>
-        <label class="block text-[11px] text-base-muted mb-1">Том (volume)</label>
-        <input id="dc-svc-vol" type="text" placeholder="./data:/data" class="w-full px-3 py-1.5 rounded-lg bg-base-default border border-base-border text-base-primary outline-none" />
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button id="dc-svc-cancel" class="px-3 py-1.5 rounded-lg bg-base-surface border border-base-border cursor-pointer">Отмена</button>
-        <button id="dc-svc-submit" class="px-4 py-1.5 rounded-lg bg-accent text-slate-950 font-bold cursor-pointer">Добавить в YAML</button>
-      </div>
+    <div>
+      <label class="block text-[11px] text-[var(--text-muted)] mb-1">Образ (image) *</label>
+      <input id="dc-svc-image" type="text" placeholder="redis:7-alpine" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
+    </div>
+    <div>
+      <label class="block text-[11px] text-[var(--text-muted)] mb-1">Сеть (network)</label>
+      <input id="dc-svc-net" type="text" placeholder="app-net" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
+    </div>
+    <div>
+      <label class="block text-[11px] text-[var(--text-muted)] mb-1">Том (volume)</label>
+      <input id="dc-svc-vol" type="text" placeholder="./data:/data" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
     </div>
   `;
 
-  overlay.appendChild(card);
-  document.body.appendChild(overlay);
+  modal.footerEl.innerHTML = `
+    <div class="flex justify-end gap-2 w-full">
+      <button id="dc-svc-cancel" class="px-3 py-1.5 rounded-lg bg-base-surface border border-base-border text-[var(--text-primary)] text-xs cursor-pointer">Отмена</button>
+      <button id="dc-svc-submit" class="px-4 py-1.5 rounded-lg bg-accent text-slate-950 font-bold text-xs cursor-pointer">Добавить в YAML</button>
+    </div>
+  `;
 
-  const close = () => overlay.remove();
-  card.querySelector('#dc-svc-close')?.addEventListener('click', close);
-  card.querySelector('#dc-svc-cancel')?.addEventListener('click', close);
-  overlay.onclick = (e) => { if (e.target === overlay) close(); };
-
-  card.querySelector('#dc-svc-submit')?.addEventListener('click', () => {
-    const name = (card.querySelector('#dc-svc-name') as HTMLInputElement).value.trim();
-    const image = (card.querySelector('#dc-svc-image') as HTMLInputElement).value.trim();
-    const network = (card.querySelector('#dc-svc-net') as HTMLInputElement).value.trim();
-    const volume = (card.querySelector('#dc-svc-vol') as HTMLInputElement).value.trim();
+  modal.footerEl.querySelector('#dc-svc-cancel')?.addEventListener('click', () => modal.close());
+  modal.footerEl.querySelector('#dc-svc-submit')?.addEventListener('click', () => {
+    const name = (modal.bodyEl.querySelector('#dc-svc-name') as HTMLInputElement).value.trim();
+    const image = (modal.bodyEl.querySelector('#dc-svc-image') as HTMLInputElement).value.trim();
+    const network = (modal.bodyEl.querySelector('#dc-svc-net') as HTMLInputElement).value.trim();
+    const volume = (modal.bodyEl.querySelector('#dc-svc-vol') as HTMLInputElement).value.trim();
     if (!name || !image) {
       cs.showNotification?.('Укажите имя сервиса и image', 'error');
       return;
@@ -161,7 +147,7 @@ export function openMinimalServiceModal(onUpdated?: () => void): void {
     else cs.setActiveContent?.(updated);
 
     cs.showNotification?.(`Сервис «${name}» добавлен в Compose`, 'success');
-    close();
+    modal.close();
     onUpdated?.();
   });
 }
@@ -190,7 +176,6 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
     selectedComposePath = activeFile.path || activeFile.name;
   }
 
-  // Scan workspace compose stacks (e.g. ../../docker/<service>/docker-compose.yml)
   try {
     const settings = await cs.getPluginSettings?.(PLUGIN_ID).catch(() => ({})) || {};
     const patterns = (settings.composeSearchPatterns || '**/docker-compose.yml,**/docker-compose.yaml,**/compose.yml,**/compose.yaml')
@@ -203,6 +188,11 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
       selectedComposePath = discoveredStacks[0];
     }
   } catch (_) {}
+
+  const controllers: Array<{ destroy?: () => void }> = [];
+  const cleanup = () => {
+    while (controllers.length > 0) controllers.pop()?.destroy?.();
+  };
 
   const refreshState = async () => {
     dockerStatus = await checkDockerAvailability(PLUGIN_ID, selectedTarget!);
@@ -240,33 +230,28 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
   };
 
   const paint = () => {
+    cleanup();
     container.innerHTML = '';
     const root = document.createElement('div');
     root.className = 'cs-docker-panel flex flex-col h-full w-full text-xs select-none';
 
     const availBadge = dockerStatus === null
-      ? '<span class="px-2 py-0.5 rounded bg-base-surface text-base-muted">Проверка...</span>'
+      ? '<span class="px-2 py-0.5 rounded bg-base-surface text-[var(--text-muted)]">Проверка...</span>'
       : dockerStatus.available
         ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold" title="${escapeHtml(dockerStatus.versionText)}">● Docker OK</span>`
         : `<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-semibold" title="${escapeHtml(dockerStatus.error || '')}">✕ Docker недоступен</span>`;
 
     root.innerHTML = `
-      <div class="cs-docker-bar p-2.5 space-y-2">
+      <div class="cs-docker-bar p-2.5 space-y-2 shrink-0">
         <div class="flex flex-wrap items-center gap-2">
-          <select id="dc-target-sel" class="px-2 py-1 rounded bg-base-surface border border-base-border text-base-primary">
-            ${targets.map((t, i) => `<option value="${i}" ${t === selectedTarget ? 'selected' : ''}>${escapeHtml(t.label)}</option>`).join('')}
-          </select>
+          <div id="dc-target-host" style="min-width: 170px;"></div>
           ${availBadge}
           <button id="dc-probe-btn" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer ml-auto">↻ Проверить</button>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <select id="dc-stack-sel" class="flex-1 min-w-[140px] px-2 py-1 rounded bg-base-surface border border-base-border font-mono text-[11px] text-base-primary">
-            ${discoveredStacks.length > 0
-              ? discoveredStacks.map(p => `<option value="${escapeHtml(p)}" ${p === selectedComposePath ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')
-              : `<option value="${escapeHtml(selectedComposePath || 'docker-compose.yml')}">${escapeHtml(selectedComposePath || 'Текущий Compose')}</option>`}
-          </select>
-          <button id="dc-btn-open" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer" title="Открыть файл в редакторе">📄</button>
+          <div id="dc-stack-host" class="flex-1 min-w-0"></div>
+          <button id="dc-btn-open" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer shrink-0" title="Открыть файл в редакторе">📄</button>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
@@ -279,47 +264,92 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-3 space-y-3">
-        <div>
-          <div class="text-[11px] font-semibold text-base-muted mb-1.5">Контейнеры (${containers.length})</div>
-          ${containers.length === 0 ? `
-            <div class="p-3 rounded-xl border border-base-border bg-base-default text-base-muted text-center">
-              ${dockerStatus && !dockerStatus.available ? escapeHtml(dockerStatus.error || 'Docker недоступен') : 'Активных контейнеров не найдено'}
-            </div>
-          ` : `
-            <div class="space-y-1.5">
-              ${containers.map(c => `
-                <div class="cs-docker-card p-2.5 rounded-xl flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="font-bold text-base-primary truncate">${escapeHtml(c.name)} <span class="font-normal text-[10px] text-base-muted">(${escapeHtml(c.image)})</span></div>
-                    <div class="text-[11px] font-mono ${c.state === 'running' ? 'text-emerald-400' : 'text-amber-400'} truncate">${escapeHtml(c.status)} ${c.ports ? '• ' + escapeHtml(c.ports) : ''}</div>
-                  </div>
-                  <button data-logs="${escapeHtml(c.name)}" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border shrink-0 cursor-pointer">📜 Логи</button>
-                </div>
-              `).join('')}
-            </div>
-          `}
-        </div>
-
-        ${lastCommandLog ? `
-          <div>
-            <div class="text-[11px] font-semibold text-base-muted mb-1">Последний вывод Compose</div>
-            <pre class="p-2.5 rounded-xl bg-black/50 border border-base-border font-mono text-[11px] max-h-40 overflow-auto whitespace-pre-wrap">${escapeHtml(lastCommandLog)}</pre>
-          </div>
-        ` : ''}
-      </div>
+      <div id="dc-body-scroll-host" class="flex-1 min-h-0"></div>
     `;
 
     container.appendChild(root);
 
-    root.querySelector('#dc-target-sel')?.addEventListener('change', (e) => {
-      selectedTarget = targets[Number((e.target as HTMLSelectElement).value)] || targets[0];
-      refreshState();
+    controllers.push(
+      cs.ui.renderDropdown(root.querySelector('#dc-target-host') as HTMLElement, {
+        size: 'sm',
+        value: String(Math.max(0, targets.indexOf(selectedTarget!))),
+        options: targets.map((t, i) => ({
+          value: String(i),
+          label: t.label,
+          badge: t.mode.toUpperCase(),
+          badgeColor: t.mode === 'local' ? 'blue' : t.mode === 'ssh' ? 'purple' : 'green'
+        })),
+        onChange: (val: string) => {
+          selectedTarget = targets[Number(val)] || targets[0];
+          refreshState();
+        }
+      })
+    );
+
+    const stackOptions = discoveredStacks.length > 0
+      ? discoveredStacks.map(p => ({ value: p, label: p }))
+      : [{ value: selectedComposePath || 'docker-compose.yml', label: selectedComposePath || 'Текущий Compose' }];
+
+    controllers.push(
+      cs.ui.renderDropdown(root.querySelector('#dc-stack-host') as HTMLElement, {
+        size: 'sm',
+        searchable: stackOptions.length > 5,
+        value: selectedComposePath || stackOptions[0]?.value,
+        options: stackOptions,
+        onChange: (val: string) => {
+          selectedComposePath = val;
+          refreshState();
+        }
+      })
+    );
+
+    const scrollCtrl = cs.ui.renderScrollArea(root.querySelector('#dc-body-scroll-host') as HTMLElement, {
+      orientation: 'vertical',
+      className: 'h-full p-3'
     });
-    root.querySelector('#dc-stack-sel')?.addEventListener('change', (e) => {
-      selectedComposePath = (e.target as HTMLSelectElement).value;
-      refreshState();
-    });
+    controllers.push(scrollCtrl);
+
+    scrollCtrl.contentEl.className = 'space-y-3';
+    scrollCtrl.contentEl.innerHTML = `
+      <div>
+        <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">Контейнеры (${containers.length})</div>
+        ${containers.length === 0 ? `
+          <div class="p-3 rounded-xl border border-base-border bg-base text-[var(--text-muted)] text-center">
+            ${dockerStatus && !dockerStatus.available ? escapeHtml(dockerStatus.error || 'Docker недоступен') : 'Активных контейнеров не найдено'}
+          </div>
+        ` : `
+          <div class="space-y-1.5">
+            ${containers.map(c => `
+              <div class="cs-docker-card p-2.5 rounded-xl flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-[var(--text-primary)] truncate">${escapeHtml(c.name)} <span class="font-normal text-[10px] text-[var(--text-muted)]">(${escapeHtml(c.image)})</span></div>
+                  <div class="text-[11px] font-mono ${c.state === 'running' ? 'text-emerald-400' : 'text-amber-400'} truncate">${escapeHtml(c.status)} ${c.ports ? '• ' + escapeHtml(c.ports) : ''}</div>
+                </div>
+                <button data-logs="${escapeHtml(c.name)}" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border shrink-0 cursor-pointer">📜 Логи</button>
+              </div>
+            `).join('')}
+          </div>
+        `}
+      </div>
+      ${lastCommandLog ? `
+        <div>
+          <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Последний вывод Compose</div>
+          <div id="dc-cmd-log-host"></div>
+        </div>
+      ` : ''}
+    `;
+
+    const logHost = scrollCtrl.contentEl.querySelector('#dc-cmd-log-host') as HTMLElement | null;
+    if (logHost && lastCommandLog) {
+      const logScroll = cs.ui.renderScrollArea(logHost, {
+        orientation: 'both',
+        maxHeight: '160px',
+        className: 'rounded-xl bg-black/50 border border-base-border'
+      });
+      controllers.push(logScroll);
+      logScroll.contentEl.innerHTML = `<pre class="p-2.5 font-mono text-[11px] whitespace-pre-wrap">${escapeHtml(lastCommandLog)}</pre>`;
+    }
+
     root.querySelector('#dc-btn-open')?.addEventListener('click', () => {
       if (selectedComposePath) cs.openFile?.(selectedComposePath);
     });
@@ -331,7 +361,7 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
     root.querySelector('#dc-btn-lint')?.addEventListener('click', () => runComposeValidation(true));
     root.querySelector('#dc-btn-add')?.addEventListener('click', () => openMinimalServiceModal());
 
-    root.querySelectorAll('[data-logs]').forEach(btn => {
+    (scrollCtrl.contentEl as HTMLElement).querySelectorAll('[data-logs]').forEach((btn: Element) => {
       btn.addEventListener('click', () => {
         const name = btn.getAttribute('data-logs') || '';
         cs.logs?.openStream?.({

@@ -330,57 +330,45 @@ networks:
   }
   function openMinimalServiceModal(onUpdated) {
     const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
-    const existing = document.getElementById("cs-docker-service-modal");
-    if (existing) existing.remove();
-    const overlay = document.createElement("div");
-    overlay.id = "cs-docker-service-modal";
-    overlay.className = "fixed inset-0 z-[9999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4";
-    const card = document.createElement("div");
-    card.className = "cs-docker-card max-w-md w-full rounded-2xl shadow-2xl border border-base-border overflow-hidden text-xs";
-    card.innerHTML = `
-    <div class="px-5 py-3.5 border-b border-base-border flex items-center justify-between bg-base-surface/90">
-      <div>
-        <h3 class="text-sm font-bold text-base-primary">\u041A\u043E\u043D\u0441\u0442\u0440\u0443\u043A\u0442\u043E\u0440 \u0441\u0435\u0440\u0432\u0438\u0441\u0430 Compose</h3>
-        <p class="text-[11px] text-base-muted">\u041C\u0438\u043D\u0438\u043C\u0430\u043B\u044C\u043D\u0430\u044F \u0444\u043E\u0440\u043C\u0430: name, image, network, volume</p>
-      </div>
-      <button id="dc-svc-close" class="p-1.5 rounded-lg text-base-muted hover:text-base-primary cursor-pointer">\u2715</button>
+    const modal = cs.ui.renderModal({
+      id: "cs-docker-service-modal",
+      title: "\u041A\u043E\u043D\u0441\u0442\u0440\u0443\u043A\u0442\u043E\u0440 \u0441\u0435\u0440\u0432\u0438\u0441\u0430 Compose",
+      subtitle: "\u041C\u0438\u043D\u0438\u043C\u0430\u043B\u044C\u043D\u0430\u044F \u0444\u043E\u0440\u043C\u0430: name, image, network, volume",
+      size: "md",
+      showFooter: true,
+      footerJustify: "end"
+    });
+    modal.bodyEl.className = "p-5 space-y-3 text-xs";
+    modal.bodyEl.innerHTML = `
+    <div>
+      <label class="block text-[11px] text-[var(--text-muted)] mb-1">\u0418\u043C\u044F \u0441\u0435\u0440\u0432\u0438\u0441\u0430 (name) *</label>
+      <input id="dc-svc-name" type="text" placeholder="redis" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
     </div>
-    <div class="p-5 space-y-3">
-      <div>
-        <label class="block text-[11px] text-base-muted mb-1">\u0418\u043C\u044F \u0441\u0435\u0440\u0432\u0438\u0441\u0430 (name) *</label>
-        <input id="dc-svc-name" type="text" placeholder="redis" class="w-full px-3 py-1.5 rounded-lg bg-base-default border border-base-border text-base-primary outline-none" />
-      </div>
-      <div>
-        <label class="block text-[11px] text-base-muted mb-1">\u041E\u0431\u0440\u0430\u0437 (image) *</label>
-        <input id="dc-svc-image" type="text" placeholder="redis:7-alpine" class="w-full px-3 py-1.5 rounded-lg bg-base-default border border-base-border text-base-primary outline-none" />
-      </div>
-      <div>
-        <label class="block text-[11px] text-base-muted mb-1">\u0421\u0435\u0442\u044C (network)</label>
-        <input id="dc-svc-net" type="text" placeholder="app-net" class="w-full px-3 py-1.5 rounded-lg bg-base-default border border-base-border text-base-primary outline-none" />
-      </div>
-      <div>
-        <label class="block text-[11px] text-base-muted mb-1">\u0422\u043E\u043C (volume)</label>
-        <input id="dc-svc-vol" type="text" placeholder="./data:/data" class="w-full px-3 py-1.5 rounded-lg bg-base-default border border-base-border text-base-primary outline-none" />
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button id="dc-svc-cancel" class="px-3 py-1.5 rounded-lg bg-base-surface border border-base-border cursor-pointer">\u041E\u0442\u043C\u0435\u043D\u0430</button>
-        <button id="dc-svc-submit" class="px-4 py-1.5 rounded-lg bg-accent text-slate-950 font-bold cursor-pointer">\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 YAML</button>
-      </div>
+    <div>
+      <label class="block text-[11px] text-[var(--text-muted)] mb-1">\u041E\u0431\u0440\u0430\u0437 (image) *</label>
+      <input id="dc-svc-image" type="text" placeholder="redis:7-alpine" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
+    </div>
+    <div>
+      <label class="block text-[11px] text-[var(--text-muted)] mb-1">\u0421\u0435\u0442\u044C (network)</label>
+      <input id="dc-svc-net" type="text" placeholder="app-net" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
+    </div>
+    <div>
+      <label class="block text-[11px] text-[var(--text-muted)] mb-1">\u0422\u043E\u043C (volume)</label>
+      <input id="dc-svc-vol" type="text" placeholder="./data:/data" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
     </div>
   `;
-    overlay.appendChild(card);
-    document.body.appendChild(overlay);
-    const close = () => overlay.remove();
-    card.querySelector("#dc-svc-close")?.addEventListener("click", close);
-    card.querySelector("#dc-svc-cancel")?.addEventListener("click", close);
-    overlay.onclick = (e) => {
-      if (e.target === overlay) close();
-    };
-    card.querySelector("#dc-svc-submit")?.addEventListener("click", () => {
-      const name = card.querySelector("#dc-svc-name").value.trim();
-      const image = card.querySelector("#dc-svc-image").value.trim();
-      const network = card.querySelector("#dc-svc-net").value.trim();
-      const volume = card.querySelector("#dc-svc-vol").value.trim();
+    modal.footerEl.innerHTML = `
+    <div class="flex justify-end gap-2 w-full">
+      <button id="dc-svc-cancel" class="px-3 py-1.5 rounded-lg bg-base-surface border border-base-border text-[var(--text-primary)] text-xs cursor-pointer">\u041E\u0442\u043C\u0435\u043D\u0430</button>
+      <button id="dc-svc-submit" class="px-4 py-1.5 rounded-lg bg-accent text-slate-950 font-bold text-xs cursor-pointer">\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 YAML</button>
+    </div>
+  `;
+    modal.footerEl.querySelector("#dc-svc-cancel")?.addEventListener("click", () => modal.close());
+    modal.footerEl.querySelector("#dc-svc-submit")?.addEventListener("click", () => {
+      const name = modal.bodyEl.querySelector("#dc-svc-name").value.trim();
+      const image = modal.bodyEl.querySelector("#dc-svc-image").value.trim();
+      const network = modal.bodyEl.querySelector("#dc-svc-net").value.trim();
+      const volume = modal.bodyEl.querySelector("#dc-svc-vol").value.trim();
       if (!name || !image) {
         cs.showNotification?.("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F \u0441\u0435\u0440\u0432\u0438\u0441\u0430 \u0438 image", "error");
         return;
@@ -391,7 +379,7 @@ networks:
       if (editor?.setValue) editor.setValue(updated);
       else cs.setActiveContent?.(updated);
       cs.showNotification?.(`\u0421\u0435\u0440\u0432\u0438\u0441 \xAB${name}\xBB \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D \u0432 Compose`, "success");
-      close();
+      modal.close();
       onUpdated?.();
     });
   }
@@ -425,6 +413,10 @@ networks:
       }
     } catch (_) {
     }
+    const controllers = [];
+    const cleanup = () => {
+      while (controllers.length > 0) controllers.pop()?.destroy?.();
+    };
     const refreshState = async () => {
       dockerStatus = await checkDockerAvailability(PLUGIN_ID, selectedTarget);
       if (dockerStatus.available) {
@@ -461,25 +453,22 @@ ${res.stderr}`.trim();
       await refreshState();
     };
     const paint = () => {
+      cleanup();
       container.innerHTML = "";
       const root = document.createElement("div");
       root.className = "cs-docker-panel flex flex-col h-full w-full text-xs select-none";
-      const availBadge = dockerStatus === null ? '<span class="px-2 py-0.5 rounded bg-base-surface text-base-muted">\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430...</span>' : dockerStatus.available ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold" title="${escapeHtml(dockerStatus.versionText)}">\u25CF Docker OK</span>` : `<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-semibold" title="${escapeHtml(dockerStatus.error || "")}">\u2715 Docker \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D</span>`;
+      const availBadge = dockerStatus === null ? '<span class="px-2 py-0.5 rounded bg-base-surface text-[var(--text-muted)]">\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430...</span>' : dockerStatus.available ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold" title="${escapeHtml(dockerStatus.versionText)}">\u25CF Docker OK</span>` : `<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-semibold" title="${escapeHtml(dockerStatus.error || "")}">\u2715 Docker \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D</span>`;
       root.innerHTML = `
-      <div class="cs-docker-bar p-2.5 space-y-2">
+      <div class="cs-docker-bar p-2.5 space-y-2 shrink-0">
         <div class="flex flex-wrap items-center gap-2">
-          <select id="dc-target-sel" class="px-2 py-1 rounded bg-base-surface border border-base-border text-base-primary">
-            ${targets.map((t, i) => `<option value="${i}" ${t === selectedTarget ? "selected" : ""}>${escapeHtml(t.label)}</option>`).join("")}
-          </select>
+          <div id="dc-target-host" style="min-width: 170px;"></div>
           ${availBadge}
           <button id="dc-probe-btn" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer ml-auto">\u21BB \u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C</button>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <select id="dc-stack-sel" class="flex-1 min-w-[140px] px-2 py-1 rounded bg-base-surface border border-base-border font-mono text-[11px] text-base-primary">
-            ${discoveredStacks.length > 0 ? discoveredStacks.map((p) => `<option value="${escapeHtml(p)}" ${p === selectedComposePath ? "selected" : ""}>${escapeHtml(p)}</option>`).join("") : `<option value="${escapeHtml(selectedComposePath || "docker-compose.yml")}">${escapeHtml(selectedComposePath || "\u0422\u0435\u043A\u0443\u0449\u0438\u0439 Compose")}</option>`}
-          </select>
-          <button id="dc-btn-open" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer" title="\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B \u0432 \u0440\u0435\u0434\u0430\u043A\u0442\u043E\u0440\u0435">\u{1F4C4}</button>
+          <div id="dc-stack-host" class="flex-1 min-w-0"></div>
+          <button id="dc-btn-open" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer shrink-0" title="\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B \u0432 \u0440\u0435\u0434\u0430\u043A\u0442\u043E\u0440\u0435">\u{1F4C4}</button>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
@@ -492,45 +481,82 @@ ${res.stderr}`.trim();
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto p-3 space-y-3">
-        <div>
-          <div class="text-[11px] font-semibold text-base-muted mb-1.5">\u041A\u043E\u043D\u0442\u0435\u0439\u043D\u0435\u0440\u044B (${containers.length})</div>
-          ${containers.length === 0 ? `
-            <div class="p-3 rounded-xl border border-base-border bg-base-default text-base-muted text-center">
-              ${dockerStatus && !dockerStatus.available ? escapeHtml(dockerStatus.error || "Docker \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D") : "\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043A\u043E\u043D\u0442\u0435\u0439\u043D\u0435\u0440\u043E\u0432 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E"}
-            </div>
-          ` : `
-            <div class="space-y-1.5">
-              ${containers.map((c) => `
-                <div class="cs-docker-card p-2.5 rounded-xl flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="font-bold text-base-primary truncate">${escapeHtml(c.name)} <span class="font-normal text-[10px] text-base-muted">(${escapeHtml(c.image)})</span></div>
-                    <div class="text-[11px] font-mono ${c.state === "running" ? "text-emerald-400" : "text-amber-400"} truncate">${escapeHtml(c.status)} ${c.ports ? "\u2022 " + escapeHtml(c.ports) : ""}</div>
-                  </div>
-                  <button data-logs="${escapeHtml(c.name)}" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border shrink-0 cursor-pointer">\u{1F4DC} \u041B\u043E\u0433\u0438</button>
-                </div>
-              `).join("")}
-            </div>
-          `}
-        </div>
-
-        ${lastCommandLog ? `
-          <div>
-            <div class="text-[11px] font-semibold text-base-muted mb-1">\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0432\u044B\u0432\u043E\u0434 Compose</div>
-            <pre class="p-2.5 rounded-xl bg-black/50 border border-base-border font-mono text-[11px] max-h-40 overflow-auto whitespace-pre-wrap">${escapeHtml(lastCommandLog)}</pre>
-          </div>
-        ` : ""}
-      </div>
+      <div id="dc-body-scroll-host" class="flex-1 min-h-0"></div>
     `;
       container.appendChild(root);
-      root.querySelector("#dc-target-sel")?.addEventListener("change", (e) => {
-        selectedTarget = targets[Number(e.target.value)] || targets[0];
-        refreshState();
+      controllers.push(
+        cs.ui.renderDropdown(root.querySelector("#dc-target-host"), {
+          size: "sm",
+          value: String(Math.max(0, targets.indexOf(selectedTarget))),
+          options: targets.map((t, i) => ({
+            value: String(i),
+            label: t.label,
+            badge: t.mode.toUpperCase(),
+            badgeColor: t.mode === "local" ? "blue" : t.mode === "ssh" ? "purple" : "green"
+          })),
+          onChange: (val) => {
+            selectedTarget = targets[Number(val)] || targets[0];
+            refreshState();
+          }
+        })
+      );
+      const stackOptions = discoveredStacks.length > 0 ? discoveredStacks.map((p) => ({ value: p, label: p })) : [{ value: selectedComposePath || "docker-compose.yml", label: selectedComposePath || "\u0422\u0435\u043A\u0443\u0449\u0438\u0439 Compose" }];
+      controllers.push(
+        cs.ui.renderDropdown(root.querySelector("#dc-stack-host"), {
+          size: "sm",
+          searchable: stackOptions.length > 5,
+          value: selectedComposePath || stackOptions[0]?.value,
+          options: stackOptions,
+          onChange: (val) => {
+            selectedComposePath = val;
+            refreshState();
+          }
+        })
+      );
+      const scrollCtrl = cs.ui.renderScrollArea(root.querySelector("#dc-body-scroll-host"), {
+        orientation: "vertical",
+        className: "h-full p-3"
       });
-      root.querySelector("#dc-stack-sel")?.addEventListener("change", (e) => {
-        selectedComposePath = e.target.value;
-        refreshState();
-      });
+      controllers.push(scrollCtrl);
+      scrollCtrl.contentEl.className = "space-y-3";
+      scrollCtrl.contentEl.innerHTML = `
+      <div>
+        <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">\u041A\u043E\u043D\u0442\u0435\u0439\u043D\u0435\u0440\u044B (${containers.length})</div>
+        ${containers.length === 0 ? `
+          <div class="p-3 rounded-xl border border-base-border bg-base text-[var(--text-muted)] text-center">
+            ${dockerStatus && !dockerStatus.available ? escapeHtml(dockerStatus.error || "Docker \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D") : "\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043A\u043E\u043D\u0442\u0435\u0439\u043D\u0435\u0440\u043E\u0432 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E"}
+          </div>
+        ` : `
+          <div class="space-y-1.5">
+            ${containers.map((c) => `
+              <div class="cs-docker-card p-2.5 rounded-xl flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-[var(--text-primary)] truncate">${escapeHtml(c.name)} <span class="font-normal text-[10px] text-[var(--text-muted)]">(${escapeHtml(c.image)})</span></div>
+                  <div class="text-[11px] font-mono ${c.state === "running" ? "text-emerald-400" : "text-amber-400"} truncate">${escapeHtml(c.status)} ${c.ports ? "\u2022 " + escapeHtml(c.ports) : ""}</div>
+                </div>
+                <button data-logs="${escapeHtml(c.name)}" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border shrink-0 cursor-pointer">\u{1F4DC} \u041B\u043E\u0433\u0438</button>
+              </div>
+            `).join("")}
+          </div>
+        `}
+      </div>
+      ${lastCommandLog ? `
+        <div>
+          <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1">\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0432\u044B\u0432\u043E\u0434 Compose</div>
+          <div id="dc-cmd-log-host"></div>
+        </div>
+      ` : ""}
+    `;
+      const logHost = scrollCtrl.contentEl.querySelector("#dc-cmd-log-host");
+      if (logHost && lastCommandLog) {
+        const logScroll = cs.ui.renderScrollArea(logHost, {
+          orientation: "both",
+          maxHeight: "160px",
+          className: "rounded-xl bg-black/50 border border-base-border"
+        });
+        controllers.push(logScroll);
+        logScroll.contentEl.innerHTML = `<pre class="p-2.5 font-mono text-[11px] whitespace-pre-wrap">${escapeHtml(lastCommandLog)}</pre>`;
+      }
       root.querySelector("#dc-btn-open")?.addEventListener("click", () => {
         if (selectedComposePath) cs.openFile?.(selectedComposePath);
       });
@@ -541,7 +567,7 @@ ${res.stderr}`.trim();
       root.querySelector("#dc-btn-pull")?.addEventListener("click", () => runComposeAction("pull"));
       root.querySelector("#dc-btn-lint")?.addEventListener("click", () => runComposeValidation(true));
       root.querySelector("#dc-btn-add")?.addEventListener("click", () => openMinimalServiceModal());
-      root.querySelectorAll("[data-logs]").forEach((btn) => {
+      scrollCtrl.contentEl.querySelectorAll("[data-logs]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const name = btn.getAttribute("data-logs") || "";
           cs.logs?.openStream?.({
