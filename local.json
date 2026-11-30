@@ -1,0 +1,9 @@
+{
+  "panel": "Docker Панель",
+  "validate": "Проверить Compose",
+  "add_service": "Добавить сервис",
+  "up": "Up -d",
+  "down": "Down",
+  "restart": "Restart",
+  "pull": "Pull"
+}

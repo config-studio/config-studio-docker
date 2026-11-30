@@ -1,31 +1,61 @@
 {
-  "id": "my-plugin",
-  "name": "My Custom Plugin",
+  "id": "docker",
+  "name": "Docker & Compose Studio",
   "version": "1.0.0",
-  "description": "Custom extension for Config Studio built with official plugin template",
-  "author": "Author Name <author@example.com>",
-  "license": "MIT",
-  "icon": "puzzle",
+  "description": "Среда Docker Compose: неблокирующая проверка docker compose config со строчными предупреждениями, поддержка Local/SSH/Agent, правая Split-панель управления стеком и минимальный конструктор сервисов",
+  "author": "Config Studio Team",
+  "homepage": "https://github.com/config-studio/config-studio-docker",
+  "icon": "box",
   "entry": "main.js",
   "css": "style.css",
   "styles": ["style.css"],
   "permissions": [
+    "ui.panels",
+    "ui.splitWebview",
+    "toolbar",
+    "contextmenu",
     "fs.read",
     "fs.write",
-    "ui.panels",
-    "toolbar",
-    "contextmenu"
+    "terminal.exec",
+    "remote.exec"
   ],
+  "fileMatches": [
+    "docker-compose.yml",
+    "docker-compose.yaml",
+    "compose.yml",
+    "compose.yaml",
+    "Dockerfile",
+    "Dockerfile.*"
+  ],
+  "optionalDependencies": {
+    "servers": ">=1.0.0"
+  },
   "locales": {
     "ru": {
-      "name": "Мой плагин",
-      "description": "Пользовательское расширение для Config Studio"
+      "name": "Docker & Compose Studio",
+      "description": "Docker Compose: проверка docker compose config (Warning), Local/SSH/Agent, Split-панель контейнеров и логов"
     },
     "en": {
-      "name": "My Custom Plugin",
-      "description": "Custom extension for Config Studio"
+      "name": "Docker & Compose Studio",
+      "description": "Docker Compose Studio: non-blocking compose config warnings, Local/SSH/Agent execution, Split panel & logs"
     }
   },
-  "minAppVersion": "2.3.6",
-  "tags": ["template", "custom"]
+  "settings": [
+    {
+      "id": "composeSearchPatterns",
+      "label": "Маски поиска Compose-файлов",
+      "description": "Паттерны сканирования папок с проектами Docker в воркспейсе",
+      "type": "string",
+      "default": "**/docker-compose.yml,**/docker-compose.yaml,**/compose.yml,**/compose.yaml"
+    }
+  ],
+  "actionToolbar": {
+    "primaryAction": "panel",
+    "targets": [
+      { "id": "panel", "label": "Docker Split Panel" },
+      { "id": "validate", "label": "Проверить Compose" },
+      { "id": "add-service", "label": "Добавить сервис" }
+    ]
+  },
+  "minAppVersion": "2.3.6"
 }

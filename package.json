@@ -1,12 +1,12 @@
 {
-  "name": "config-studio-plugin-template",
+  "name": "config-studio-docker",
   "version": "1.0.0",
-  "description": "Official starter template for Config Studio plugins and extensions",
+  "description": "Docker & Compose Studio for Config Studio",
   "main": "main.js",
   "scripts": {
     "build": "node build.js",
     "pack": "node pack.js",
-    "test": "node --test dist/test/*.test.js",
+    "test": "tsx --test test/*.test.ts",
     "test:ts": "tsx --test test/*.test.ts"
   },
   "devDependencies": {

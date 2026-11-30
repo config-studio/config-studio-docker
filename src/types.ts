@@ -1,21 +1,42 @@
-export interface PluginContext {
+export interface ExecTarget {
+  mode: 'local' | 'ssh' | 'agent';
+  hostId?: string;
+  agentUrl?: string;
+  label: string;
+}
+
+export interface ExecOutput {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  error?: string;
+}
+
+export interface DockerAvailability {
+  available: boolean;
+  composeAvailable: boolean;
+  versionText: string;
+  error?: string;
+}
+
+export interface ComposeWarning {
+  line: number;
+  column: number;
+  message: string;
+}
+
+export interface MinimalServiceInput {
+  name: string;
+  image: string;
+  network?: string;
+  volume?: string;
+}
+
+export interface ContainerInfo {
   id: string;
   name: string;
-  version: string;
-}
-
-export interface ToolbarButtonDef {
-  id: string;
-  pluginId: string;
-  title: string;
-  icon?: string;
-  onClick: () => void | Promise<void>;
-}
-
-export interface SplitPanelDef {
-  id: string;
-  pluginId: string;
-  title: string;
-  open: boolean;
-  render: (container: HTMLElement) => void;
+  image: string;
+  state: string;
+  status: string;
+  ports: string;
 }

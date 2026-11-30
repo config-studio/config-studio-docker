@@ -1,50 +1,72 @@
-import { PluginContext } from './types';
+import { isComposeFile, isDockerRelatedFile, parseComposeOutline } from './compose';
+import { openMinimalServiceModal, runComposeValidation, toggleDockerSplitPanel } from './ui/dockerPanel';
 
-// Declare ConfigStudio global API
-declare const ConfigStudio: any;
+const PLUGIN_ID = 'docker';
 
-export function initializePlugin(context: PluginContext) {
-  console.log(`[Plugin] Initializing ${context.name} v${context.version}...`);
-
-  const cs =
-    typeof ConfigStudio !== 'undefined'
-      ? ConfigStudio
-      : typeof window !== 'undefined'
-      ? (window as any).ConfigStudio
-      : (globalThis as any).ConfigStudio;
+export function initializePlugin(manifest?: { id?: string; name?: string; version?: string }): void {
+  const cs = (typeof window !== 'undefined' ? (window as any).ConfigStudio : undefined) || (globalThis as any).ConfigStudio;
   if (!cs) {
-    console.warn('[Plugin] ConfigStudio global API not found, running standalone.');
+    console.warn('[Docker Studio] ConfigStudio API not found.');
     return;
   }
 
-  // 1. Register a Toolbar Button
+  // 1. AST Outline Provider
+  if (typeof cs.registerOutlineProvider === 'function') {
+    cs.registerOutlineProvider({
+      language: 'yaml',
+      parse: (content: string, filename: string) => isComposeFile(filename) ? parseComposeOutline(content) : []
+    });
+  }
+
+  // 2. Toolbar Split Action Button
   cs.registerToolbarButton?.({
-    id: `${context.id}-action`,
-    pluginId: context.id,
-    title: `${context.name} Action`,
-    icon: '⚡',
-    onClick: () => {
-      cs.showNotification?.(`${context.name} button clicked!`, 'info');
-    },
+    id: `${manifest?.id || PLUGIN_ID}-action`,
+    pluginId: manifest?.id || PLUGIN_ID,
+    label: 'Docker Compose',
+    title: 'Docker & Compose Studio — Split-панель и проверка Compose',
+    icon: 'box',
+    options: [
+      { id: 'panel', label: 'Открыть Docker Split Panel', isDefault: true, onClick: () => toggleDockerSplitPanel() },
+      { id: 'validate', label: 'Проверить docker compose config (Warning)', onClick: () => runComposeValidation(true) },
+      { id: 'add-service', label: 'Добавить сервис (name/image/net/vol)', onClick: () => openMinimalServiceModal() }
+    ],
+    onClick: () => toggleDockerSplitPanel()
   });
 
-  // 2. Hook Editor Events
-  cs.onFileOpen?.((file: any) => {
-    console.log(`[Plugin] File opened: ${file?.name}`);
+  // 3. Context Menu for Compose / Docker folders
+  cs.registerContextMenu?.({
+    id: 'docker-open-panel-ctx',
+    pluginId: PLUGIN_ID,
+    label: '🐳 Открыть в Docker & Compose Studio',
+    group: 'tools',
+    fileMatches: ['.yml', '.yaml', 'Dockerfile'],
+    onClick: () => toggleDockerSplitPanel()
   });
 
+  cs.registerContextMenu?.({
+    id: 'docker-validate-ctx',
+    pluginId: PLUGIN_ID,
+    label: '✓ Проверить docker compose config',
+    group: 'tools',
+    fileMatches: ['.yml', '.yaml'],
+    onClick: () => runComposeValidation(true)
+  });
+
+  // 4. Non-blocking Validation on Save & Open
   cs.onFileSave?.((file: any) => {
-    console.log(`[Plugin] File saved: ${file?.name}`);
+    if (isDockerRelatedFile(file?.path || file?.name)) {
+      runComposeValidation(false);
+    }
+  });
+  cs.onFileOpen?.((file: any) => {
+    if (isComposeFile(file?.path || file?.name)) {
+      setTimeout(() => runComposeValidation(false), 180);
+    }
   });
 
-  console.log(`✓ [Plugin] ${context.name} initialized successfully.`);
+  console.log('[Docker & Compose Studio v1.0.0] Loaded.');
 }
 
-// Auto-run when injected by Config Studio plugin runtime
 if (typeof window !== 'undefined') {
-  initializePlugin({
-    id: 'my-plugin',
-    name: 'My Custom Plugin',
-    version: '1.0.0',
-  });
+  initializePlugin();
 }
