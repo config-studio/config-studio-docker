@@ -313,23 +313,7 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
     scrollCtrl.contentEl.innerHTML = `
       <div>
         <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">Контейнеры (${containers.length})</div>
-        ${containers.length === 0 ? `
-          <div class="p-3 rounded-xl border border-base-border bg-base text-[var(--text-muted)] text-center">
-            ${dockerStatus && !dockerStatus.available ? escapeHtml(dockerStatus.error || 'Docker недоступен') : 'Активных контейнеров не найдено'}
-          </div>
-        ` : `
-          <div class="space-y-1.5">
-            ${containers.map(c => `
-              <div class="cs-docker-card p-2.5 rounded-xl flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="font-bold text-[var(--text-primary)] truncate">${escapeHtml(c.name)} <span class="font-normal text-[10px] text-[var(--text-muted)]">(${escapeHtml(c.image)})</span></div>
-                  <div class="text-[11px] font-mono ${c.state === 'running' ? 'text-emerald-400' : 'text-amber-400'} truncate">${escapeHtml(c.status)} ${c.ports ? '• ' + escapeHtml(c.ports) : ''}</div>
-                </div>
-                <button data-logs="${escapeHtml(c.name)}" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border shrink-0 cursor-pointer">📜 Логи</button>
-              </div>
-            `).join('')}
-          </div>
-        `}
+        <div id="dc-containers-list-host"></div>
       </div>
       ${lastCommandLog ? `
         <div>
@@ -338,6 +322,48 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
         </div>
       ` : ''}
     `;
+
+    const containersHost = scrollCtrl.contentEl.querySelector('#dc-containers-list-host') as HTMLElement | null;
+    if (containersHost) {
+      controllers.push(
+        cs.ui.renderList(containersHost, {
+          variant: 'cards',
+          dense: true,
+          emptyTitle:
+            dockerStatus && !dockerStatus.available
+              ? dockerStatus.error || 'Docker недоступен'
+              : 'Активных контейнеров не найдено',
+          items: containers.map(c => ({
+            id: c.name,
+            leading: {
+              statusDot: {
+                status: c.state === 'running' ? 'online' : 'warning',
+                title: c.state,
+              },
+            },
+            title: c.name,
+            badges: c.image ? [{ text: c.image, variant: 'neutral' as const, size: 'xs' as const }] : undefined,
+            subtitle: `${c.status}${c.ports ? ` • ${c.ports}` : ''}`,
+            actions: [
+              {
+                label: '📜 Логи',
+                variant: 'secondary' as const,
+                size: 'xs' as const,
+                onClick: () => {
+                  cs.logs?.openStream?.({
+                    id: `docker-logs-${c.name}`,
+                    title: `Docker: ${c.name}`,
+                    source: 'docker',
+                    cmd: `docker logs -f --tail 150 ${shellQuote(c.name)}`,
+                    hostId: selectedTarget?.mode !== 'local' ? selectedTarget?.hostId : undefined,
+                  });
+                },
+              },
+            ],
+          })),
+        })
+      );
+    }
 
     const logHost = scrollCtrl.contentEl.querySelector('#dc-cmd-log-host') as HTMLElement | null;
     if (logHost && lastCommandLog) {
@@ -360,19 +386,6 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
     root.querySelector('#dc-btn-pull')?.addEventListener('click', () => runComposeAction('pull'));
     root.querySelector('#dc-btn-lint')?.addEventListener('click', () => runComposeValidation(true));
     root.querySelector('#dc-btn-add')?.addEventListener('click', () => openMinimalServiceModal());
-
-    (scrollCtrl.contentEl as HTMLElement).querySelectorAll('[data-logs]').forEach((btn: Element) => {
-      btn.addEventListener('click', () => {
-        const name = btn.getAttribute('data-logs') || '';
-        cs.logs?.openStream?.({
-          id: `docker-logs-${name}`,
-          title: `Docker: ${name}`,
-          source: 'docker',
-          cmd: `docker logs -f --tail 150 ${shellQuote(name)}`,
-          hostId: selectedTarget?.mode !== 'local' ? selectedTarget?.hostId : undefined
-        });
-      });
-    });
   };
 
   paint();
