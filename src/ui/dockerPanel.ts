@@ -94,62 +94,86 @@ export async function runComposeValidation(showToast = false): Promise<ComposeWa
 
 export function openMinimalServiceModal(onUpdated?: () => void): void {
   const cs = (typeof window !== 'undefined' ? (window as any).ConfigStudio : undefined) || (globalThis as any).ConfigStudio;
+  const controllers: Array<{ destroy?: () => void }> = [];
+  const cleanup = () => {
+    while (controllers.length > 0) controllers.pop()?.destroy?.();
+  };
+
   const modal = cs.ui.renderModal({
     id: 'cs-docker-service-modal',
     title: 'Конструктор сервиса Compose',
     subtitle: 'Минимальная форма: name, image, network, volume',
     size: 'md',
     showFooter: true,
-    footerJustify: 'end'
+    footerJustify: 'end',
+    onClose: cleanup
   });
 
   modal.bodyEl.className = 'p-5 space-y-3 text-xs';
   modal.bodyEl.innerHTML = `
-    <div>
-      <label class="block text-[11px] text-[var(--text-muted)] mb-1">Имя сервиса (name) *</label>
-      <input id="dc-svc-name" type="text" placeholder="redis" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
-    </div>
-    <div>
-      <label class="block text-[11px] text-[var(--text-muted)] mb-1">Образ (image) *</label>
-      <input id="dc-svc-image" type="text" placeholder="redis:7-alpine" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
-    </div>
-    <div>
-      <label class="block text-[11px] text-[var(--text-muted)] mb-1">Сеть (network)</label>
-      <input id="dc-svc-net" type="text" placeholder="app-net" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
-    </div>
-    <div>
-      <label class="block text-[11px] text-[var(--text-muted)] mb-1">Том (volume)</label>
-      <input id="dc-svc-vol" type="text" placeholder="./data:/data" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
-    </div>
+    <div id="dc-svc-name-host"></div>
+    <div id="dc-svc-image-host"></div>
+    <div id="dc-svc-net-host"></div>
+    <div id="dc-svc-vol-host"></div>
   `;
 
   modal.footerEl.innerHTML = `
     <div class="flex justify-end gap-2 w-full">
-      <button id="dc-svc-cancel" class="px-3 py-1.5 rounded-lg bg-base-surface border border-base-border text-[var(--text-primary)] text-xs cursor-pointer">Отмена</button>
-      <button id="dc-svc-submit" class="px-4 py-1.5 rounded-lg bg-accent text-slate-950 font-bold text-xs cursor-pointer">Добавить в YAML</button>
+      <div id="dc-svc-cancel-host"></div>
+      <div id="dc-svc-submit-host"></div>
     </div>
   `;
 
-  modal.footerEl.querySelector('#dc-svc-cancel')?.addEventListener('click', () => modal.close());
-  modal.footerEl.querySelector('#dc-svc-submit')?.addEventListener('click', () => {
-    const name = (modal.bodyEl.querySelector('#dc-svc-name') as HTMLInputElement).value.trim();
-    const image = (modal.bodyEl.querySelector('#dc-svc-image') as HTMLInputElement).value.trim();
-    const network = (modal.bodyEl.querySelector('#dc-svc-net') as HTMLInputElement).value.trim();
-    const volume = (modal.bodyEl.querySelector('#dc-svc-vol') as HTMLInputElement).value.trim();
-    if (!name || !image) {
-      cs.showNotification?.('Укажите имя сервиса и image', 'error');
-      return;
-    }
-    const editor = cs.getEditor?.();
-    const current = editor?.getValue?.() ?? cs.getActiveContent?.() ?? '';
-    const updated = appendMinimalService(current, { name, image, network, volume });
-    if (editor?.setValue) editor.setValue(updated);
-    else cs.setActiveContent?.(updated);
-
-    cs.showNotification?.(`Сервис «${name}» добавлен в Compose`, 'success');
-    modal.close();
-    onUpdated?.();
+  const nameCtrl = cs.ui.renderInput(modal.bodyEl.querySelector('#dc-svc-name-host') as HTMLElement, {
+    label: 'Имя сервиса (name) *',
+    placeholder: 'redis',
   });
+  const imageCtrl = cs.ui.renderInput(modal.bodyEl.querySelector('#dc-svc-image-host') as HTMLElement, {
+    label: 'Образ (image) *',
+    placeholder: 'redis:7-alpine',
+  });
+  const netCtrl = cs.ui.renderInput(modal.bodyEl.querySelector('#dc-svc-net-host') as HTMLElement, {
+    label: 'Сеть (network)',
+    placeholder: 'app-net',
+  });
+  const volCtrl = cs.ui.renderInput(modal.bodyEl.querySelector('#dc-svc-vol-host') as HTMLElement, {
+    label: 'Том (volume)',
+    placeholder: './data:/data',
+  });
+  controllers.push(nameCtrl, imageCtrl, netCtrl, volCtrl);
+
+  controllers.push(
+    cs.ui.renderButton(modal.footerEl.querySelector('#dc-svc-cancel-host') as HTMLElement, {
+      label: 'Отмена',
+      variant: 'secondary',
+      size: 'sm',
+      onClick: () => modal.close()
+    }),
+    cs.ui.renderButton(modal.footerEl.querySelector('#dc-svc-submit-host') as HTMLElement, {
+      label: 'Добавить в YAML',
+      variant: 'primary',
+      size: 'sm',
+      onClick: () => {
+        const name = nameCtrl.getValue().trim();
+        const image = imageCtrl.getValue().trim();
+        const network = netCtrl.getValue().trim();
+        const volume = volCtrl.getValue().trim();
+        if (!name || !image) {
+          cs.showNotification?.('Укажите имя сервиса и image', 'error');
+          return;
+        }
+        const editor = cs.getEditor?.();
+        const current = editor?.getValue?.() ?? cs.getActiveContent?.() ?? '';
+        const updated = appendMinimalService(current, { name, image, network, volume });
+        if (editor?.setValue) editor.setValue(updated);
+        else cs.setActiveContent?.(updated);
+
+        cs.showNotification?.(`Сервис «${name}» добавлен в Compose`, 'success');
+        modal.close();
+        onUpdated?.();
+      }
+    })
+  );
 }
 
 export async function toggleDockerSplitPanel(): Promise<void> {
@@ -235,32 +259,26 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
     const root = document.createElement('div');
     root.className = 'cs-docker-panel flex flex-col h-full w-full text-xs select-none';
 
-    const availBadge = dockerStatus === null
-      ? '<span class="px-2 py-0.5 rounded bg-base-surface text-[var(--text-muted)]">Проверка...</span>'
-      : dockerStatus.available
-        ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold" title="${escapeHtml(dockerStatus.versionText)}">● Docker OK</span>`
-        : `<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-semibold" title="${escapeHtml(dockerStatus.error || '')}">✕ Docker недоступен</span>`;
-
     root.innerHTML = `
       <div class="cs-docker-bar p-2.5 space-y-2 shrink-0">
         <div class="flex flex-wrap items-center gap-2">
           <div id="dc-target-host" style="min-width: 170px;"></div>
-          ${availBadge}
-          <button id="dc-probe-btn" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer ml-auto">↻ Проверить</button>
+          <div id="dc-status-badge-host"></div>
+          <div id="dc-probe-btn-host" class="ml-auto"></div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
           <div id="dc-stack-host" class="flex-1 min-w-0"></div>
-          <button id="dc-btn-open" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer shrink-0" title="Открыть файл в редакторе">📄</button>
+          <div id="dc-btn-open-host" class="shrink-0"></div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="dc-btn-up" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold cursor-pointer">▶ Up -d</button>
-          <button id="dc-btn-down" class="px-2.5 py-1 rounded bg-red-500/20 text-red-300 border border-red-500/30 font-semibold cursor-pointer">⏹ Down</button>
-          <button id="dc-btn-restart" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer">🔄 Restart</button>
-          <button id="dc-btn-pull" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer">⬇ Pull</button>
-          <button id="dc-btn-lint" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer">✓ Test Config</button>
-          <button id="dc-btn-add" class="px-2.5 py-1 rounded bg-accent text-slate-950 font-bold cursor-pointer ml-auto">+ Сервис</button>
+          <div id="dc-btn-up-host"></div>
+          <div id="dc-btn-down-host"></div>
+          <div id="dc-btn-restart-host"></div>
+          <div id="dc-btn-pull-host"></div>
+          <div id="dc-btn-lint-host"></div>
+          <div id="dc-btn-add-host" class="ml-auto"></div>
         </div>
       </div>
 
@@ -268,6 +286,24 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
     `;
 
     container.appendChild(root);
+
+    const statusBadgeHost = root.querySelector('#dc-status-badge-host') as HTMLElement | null;
+    if (statusBadgeHost) {
+      const badgeSpec = dockerStatus === null
+        ? { text: 'Проверка...', status: 'neutral' as const, dot: 'connecting' as const }
+        : dockerStatus.available
+          ? { text: 'Docker OK', status: 'success' as const, dot: 'online' as const }
+          : { text: 'Docker недоступен', status: 'error' as const, dot: 'error' as const };
+      if (dockerStatus?.versionText || dockerStatus?.error) {
+        statusBadgeHost.title = dockerStatus?.versionText || dockerStatus?.error || '';
+      }
+      controllers.push(
+        cs.ui.renderStatusBadge(statusBadgeHost, {
+          ...badgeSpec,
+          size: 'xs',
+        })
+      );
+    }
 
     controllers.push(
       cs.ui.renderDropdown(root.querySelector('#dc-target-host') as HTMLElement, {
@@ -315,12 +351,7 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
         <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">Контейнеры (${containers.length})</div>
         <div id="dc-containers-list-host"></div>
       </div>
-      ${lastCommandLog ? `
-        <div>
-          <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1">Последний вывод Compose</div>
-          <div id="dc-cmd-log-host"></div>
-        </div>
-      ` : ''}
+      ${lastCommandLog ? `<div id="dc-cmd-log-host"></div>` : ''}
     `;
 
     const containersHost = scrollCtrl.contentEl.querySelector('#dc-containers-list-host') as HTMLElement | null;
@@ -367,25 +398,74 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
 
     const logHost = scrollCtrl.contentEl.querySelector('#dc-cmd-log-host') as HTMLElement | null;
     if (logHost && lastCommandLog) {
-      const logScroll = cs.ui.renderScrollArea(logHost, {
-        orientation: 'both',
-        maxHeight: '160px',
-        className: 'rounded-xl bg-black/50 border border-base-border'
-      });
-      controllers.push(logScroll);
-      logScroll.contentEl.innerHTML = `<pre class="p-2.5 font-mono text-[11px] whitespace-pre-wrap">${escapeHtml(lastCommandLog)}</pre>`;
+      controllers.push(
+        cs.ui.renderCodeBlock(logHost, {
+          code: lastCommandLog,
+          title: 'Последний вывод Compose',
+          language: 'bash',
+          copyable: true,
+          wrap: true,
+          maxHeight: '160px'
+        })
+      );
     }
 
-    root.querySelector('#dc-btn-open')?.addEventListener('click', () => {
-      if (selectedComposePath) cs.openFile?.(selectedComposePath);
+    const mountBtn = (selector: string, cfg: any) => {
+      const host = root.querySelector(selector) as HTMLElement | null;
+      if (host) controllers.push(cs.ui.renderButton(host, cfg));
+    };
+
+    mountBtn('#dc-probe-btn-host', {
+      label: '↻ Проверить',
+      variant: 'secondary',
+      size: 'xs',
+      onClick: () => refreshState()
     });
-    root.querySelector('#dc-probe-btn')?.addEventListener('click', () => refreshState());
-    root.querySelector('#dc-btn-up')?.addEventListener('click', () => runComposeAction('up -d'));
-    root.querySelector('#dc-btn-down')?.addEventListener('click', () => runComposeAction('down'));
-    root.querySelector('#dc-btn-restart')?.addEventListener('click', () => runComposeAction('restart'));
-    root.querySelector('#dc-btn-pull')?.addEventListener('click', () => runComposeAction('pull'));
-    root.querySelector('#dc-btn-lint')?.addEventListener('click', () => runComposeValidation(true));
-    root.querySelector('#dc-btn-add')?.addEventListener('click', () => openMinimalServiceModal());
+    mountBtn('#dc-btn-open-host', {
+      label: '📄',
+      title: 'Открыть файл в редакторе',
+      variant: 'secondary',
+      size: 'xs',
+      onClick: () => { if (selectedComposePath) cs.openFile?.(selectedComposePath); }
+    });
+    mountBtn('#dc-btn-up-host', {
+      label: '▶ Up -d',
+      variant: 'outline',
+      size: 'xs',
+      className: '!bg-emerald-500/20 !text-emerald-300 !border-emerald-500/30',
+      onClick: () => runComposeAction('up -d')
+    });
+    mountBtn('#dc-btn-down-host', {
+      label: '⏹ Down',
+      variant: 'danger',
+      size: 'xs',
+      onClick: () => runComposeAction('down')
+    });
+    mountBtn('#dc-btn-restart-host', {
+      label: '🔄 Restart',
+      variant: 'secondary',
+      size: 'xs',
+      onClick: () => runComposeAction('restart')
+    });
+    mountBtn('#dc-btn-pull-host', {
+      label: '⬇ Pull',
+      variant: 'secondary',
+      size: 'xs',
+      onClick: () => runComposeAction('pull')
+    });
+    mountBtn('#dc-btn-lint-host', {
+      label: '✓ Test Config',
+      variant: 'outline',
+      size: 'xs',
+      className: '!bg-amber-500/20 !text-amber-300 !border-amber-500/30',
+      onClick: () => runComposeValidation(true)
+    });
+    mountBtn('#dc-btn-add-host', {
+      label: '+ Сервис',
+      variant: 'primary',
+      size: 'xs',
+      onClick: () => openMinimalServiceModal()
+    });
   };
 
   paint();

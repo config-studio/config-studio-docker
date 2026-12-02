@@ -264,9 +264,6 @@ networks:
   var discoveredStacks = [];
   var selectedComposePath = "";
   var lastCommandLog = "";
-  function escapeHtml(str) {
-    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
   function shellQuote(val) {
     return `'${val.replace(/'/g, "'\\''")}'`;
   }
@@ -330,58 +327,80 @@ networks:
   }
   function openMinimalServiceModal(onUpdated) {
     const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
+    const controllers = [];
+    const cleanup = () => {
+      while (controllers.length > 0) controllers.pop()?.destroy?.();
+    };
     const modal = cs.ui.renderModal({
       id: "cs-docker-service-modal",
       title: "\u041A\u043E\u043D\u0441\u0442\u0440\u0443\u043A\u0442\u043E\u0440 \u0441\u0435\u0440\u0432\u0438\u0441\u0430 Compose",
       subtitle: "\u041C\u0438\u043D\u0438\u043C\u0430\u043B\u044C\u043D\u0430\u044F \u0444\u043E\u0440\u043C\u0430: name, image, network, volume",
       size: "md",
       showFooter: true,
-      footerJustify: "end"
+      footerJustify: "end",
+      onClose: cleanup
     });
     modal.bodyEl.className = "p-5 space-y-3 text-xs";
     modal.bodyEl.innerHTML = `
-    <div>
-      <label class="block text-[11px] text-[var(--text-muted)] mb-1">\u0418\u043C\u044F \u0441\u0435\u0440\u0432\u0438\u0441\u0430 (name) *</label>
-      <input id="dc-svc-name" type="text" placeholder="redis" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
-    </div>
-    <div>
-      <label class="block text-[11px] text-[var(--text-muted)] mb-1">\u041E\u0431\u0440\u0430\u0437 (image) *</label>
-      <input id="dc-svc-image" type="text" placeholder="redis:7-alpine" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
-    </div>
-    <div>
-      <label class="block text-[11px] text-[var(--text-muted)] mb-1">\u0421\u0435\u0442\u044C (network)</label>
-      <input id="dc-svc-net" type="text" placeholder="app-net" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
-    </div>
-    <div>
-      <label class="block text-[11px] text-[var(--text-muted)] mb-1">\u0422\u043E\u043C (volume)</label>
-      <input id="dc-svc-vol" type="text" placeholder="./data:/data" class="w-full px-3 py-1.5 rounded-lg bg-base border border-base-border text-[var(--text-primary)] outline-none" />
-    </div>
+    <div id="dc-svc-name-host"></div>
+    <div id="dc-svc-image-host"></div>
+    <div id="dc-svc-net-host"></div>
+    <div id="dc-svc-vol-host"></div>
   `;
     modal.footerEl.innerHTML = `
     <div class="flex justify-end gap-2 w-full">
-      <button id="dc-svc-cancel" class="px-3 py-1.5 rounded-lg bg-base-surface border border-base-border text-[var(--text-primary)] text-xs cursor-pointer">\u041E\u0442\u043C\u0435\u043D\u0430</button>
-      <button id="dc-svc-submit" class="px-4 py-1.5 rounded-lg bg-accent text-slate-950 font-bold text-xs cursor-pointer">\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 YAML</button>
+      <div id="dc-svc-cancel-host"></div>
+      <div id="dc-svc-submit-host"></div>
     </div>
   `;
-    modal.footerEl.querySelector("#dc-svc-cancel")?.addEventListener("click", () => modal.close());
-    modal.footerEl.querySelector("#dc-svc-submit")?.addEventListener("click", () => {
-      const name = modal.bodyEl.querySelector("#dc-svc-name").value.trim();
-      const image = modal.bodyEl.querySelector("#dc-svc-image").value.trim();
-      const network = modal.bodyEl.querySelector("#dc-svc-net").value.trim();
-      const volume = modal.bodyEl.querySelector("#dc-svc-vol").value.trim();
-      if (!name || !image) {
-        cs.showNotification?.("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F \u0441\u0435\u0440\u0432\u0438\u0441\u0430 \u0438 image", "error");
-        return;
-      }
-      const editor = cs.getEditor?.();
-      const current = editor?.getValue?.() ?? cs.getActiveContent?.() ?? "";
-      const updated = appendMinimalService(current, { name, image, network, volume });
-      if (editor?.setValue) editor.setValue(updated);
-      else cs.setActiveContent?.(updated);
-      cs.showNotification?.(`\u0421\u0435\u0440\u0432\u0438\u0441 \xAB${name}\xBB \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D \u0432 Compose`, "success");
-      modal.close();
-      onUpdated?.();
+    const nameCtrl = cs.ui.renderInput(modal.bodyEl.querySelector("#dc-svc-name-host"), {
+      label: "\u0418\u043C\u044F \u0441\u0435\u0440\u0432\u0438\u0441\u0430 (name) *",
+      placeholder: "redis"
     });
+    const imageCtrl = cs.ui.renderInput(modal.bodyEl.querySelector("#dc-svc-image-host"), {
+      label: "\u041E\u0431\u0440\u0430\u0437 (image) *",
+      placeholder: "redis:7-alpine"
+    });
+    const netCtrl = cs.ui.renderInput(modal.bodyEl.querySelector("#dc-svc-net-host"), {
+      label: "\u0421\u0435\u0442\u044C (network)",
+      placeholder: "app-net"
+    });
+    const volCtrl = cs.ui.renderInput(modal.bodyEl.querySelector("#dc-svc-vol-host"), {
+      label: "\u0422\u043E\u043C (volume)",
+      placeholder: "./data:/data"
+    });
+    controllers.push(nameCtrl, imageCtrl, netCtrl, volCtrl);
+    controllers.push(
+      cs.ui.renderButton(modal.footerEl.querySelector("#dc-svc-cancel-host"), {
+        label: "\u041E\u0442\u043C\u0435\u043D\u0430",
+        variant: "secondary",
+        size: "sm",
+        onClick: () => modal.close()
+      }),
+      cs.ui.renderButton(modal.footerEl.querySelector("#dc-svc-submit-host"), {
+        label: "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 YAML",
+        variant: "primary",
+        size: "sm",
+        onClick: () => {
+          const name = nameCtrl.getValue().trim();
+          const image = imageCtrl.getValue().trim();
+          const network = netCtrl.getValue().trim();
+          const volume = volCtrl.getValue().trim();
+          if (!name || !image) {
+            cs.showNotification?.("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F \u0441\u0435\u0440\u0432\u0438\u0441\u0430 \u0438 image", "error");
+            return;
+          }
+          const editor = cs.getEditor?.();
+          const current = editor?.getValue?.() ?? cs.getActiveContent?.() ?? "";
+          const updated = appendMinimalService(current, { name, image, network, volume });
+          if (editor?.setValue) editor.setValue(updated);
+          else cs.setActiveContent?.(updated);
+          cs.showNotification?.(`\u0421\u0435\u0440\u0432\u0438\u0441 \xAB${name}\xBB \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D \u0432 Compose`, "success");
+          modal.close();
+          onUpdated?.();
+        }
+      })
+    );
   }
   async function toggleDockerSplitPanel() {
     const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
@@ -457,33 +476,45 @@ ${res.stderr}`.trim();
       container.innerHTML = "";
       const root = document.createElement("div");
       root.className = "cs-docker-panel flex flex-col h-full w-full text-xs select-none";
-      const availBadge = dockerStatus === null ? '<span class="px-2 py-0.5 rounded bg-base-surface text-[var(--text-muted)]">\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430...</span>' : dockerStatus.available ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold" title="${escapeHtml(dockerStatus.versionText)}">\u25CF Docker OK</span>` : `<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-semibold" title="${escapeHtml(dockerStatus.error || "")}">\u2715 Docker \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D</span>`;
       root.innerHTML = `
       <div class="cs-docker-bar p-2.5 space-y-2 shrink-0">
         <div class="flex flex-wrap items-center gap-2">
           <div id="dc-target-host" style="min-width: 170px;"></div>
-          ${availBadge}
-          <button id="dc-probe-btn" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer ml-auto">\u21BB \u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C</button>
+          <div id="dc-status-badge-host"></div>
+          <div id="dc-probe-btn-host" class="ml-auto"></div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
           <div id="dc-stack-host" class="flex-1 min-w-0"></div>
-          <button id="dc-btn-open" class="px-2 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer shrink-0" title="\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B \u0432 \u0440\u0435\u0434\u0430\u043A\u0442\u043E\u0440\u0435">\u{1F4C4}</button>
+          <div id="dc-btn-open-host" class="shrink-0"></div>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <button id="dc-btn-up" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold cursor-pointer">\u25B6 Up -d</button>
-          <button id="dc-btn-down" class="px-2.5 py-1 rounded bg-red-500/20 text-red-300 border border-red-500/30 font-semibold cursor-pointer">\u23F9 Down</button>
-          <button id="dc-btn-restart" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer">\u{1F504} Restart</button>
-          <button id="dc-btn-pull" class="px-2.5 py-1 rounded bg-base-surface hover:bg-base-surface-hover border border-base-border cursor-pointer">\u2B07 Pull</button>
-          <button id="dc-btn-lint" class="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer">\u2713 Test Config</button>
-          <button id="dc-btn-add" class="px-2.5 py-1 rounded bg-accent text-slate-950 font-bold cursor-pointer ml-auto">+ \u0421\u0435\u0440\u0432\u0438\u0441</button>
+          <div id="dc-btn-up-host"></div>
+          <div id="dc-btn-down-host"></div>
+          <div id="dc-btn-restart-host"></div>
+          <div id="dc-btn-pull-host"></div>
+          <div id="dc-btn-lint-host"></div>
+          <div id="dc-btn-add-host" class="ml-auto"></div>
         </div>
       </div>
 
       <div id="dc-body-scroll-host" class="flex-1 min-h-0"></div>
     `;
       container.appendChild(root);
+      const statusBadgeHost = root.querySelector("#dc-status-badge-host");
+      if (statusBadgeHost) {
+        const badgeSpec = dockerStatus === null ? { text: "\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430...", status: "neutral", dot: "connecting" } : dockerStatus.available ? { text: "Docker OK", status: "success", dot: "online" } : { text: "Docker \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D", status: "error", dot: "error" };
+        if (dockerStatus?.versionText || dockerStatus?.error) {
+          statusBadgeHost.title = dockerStatus?.versionText || dockerStatus?.error || "";
+        }
+        controllers.push(
+          cs.ui.renderStatusBadge(statusBadgeHost, {
+            ...badgeSpec,
+            size: "xs"
+          })
+        );
+      }
       controllers.push(
         cs.ui.renderDropdown(root.querySelector("#dc-target-host"), {
           size: "sm",
@@ -524,12 +555,7 @@ ${res.stderr}`.trim();
         <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1.5">\u041A\u043E\u043D\u0442\u0435\u0439\u043D\u0435\u0440\u044B (${containers.length})</div>
         <div id="dc-containers-list-host"></div>
       </div>
-      ${lastCommandLog ? `
-        <div>
-          <div class="text-[11px] font-semibold text-[var(--text-muted)] mb-1">\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0432\u044B\u0432\u043E\u0434 Compose</div>
-          <div id="dc-cmd-log-host"></div>
-        </div>
-      ` : ""}
+      ${lastCommandLog ? `<div id="dc-cmd-log-host"></div>` : ""}
     `;
       const containersHost = scrollCtrl.contentEl.querySelector("#dc-containers-list-host");
       if (containersHost) {
@@ -571,24 +597,74 @@ ${res.stderr}`.trim();
       }
       const logHost = scrollCtrl.contentEl.querySelector("#dc-cmd-log-host");
       if (logHost && lastCommandLog) {
-        const logScroll = cs.ui.renderScrollArea(logHost, {
-          orientation: "both",
-          maxHeight: "160px",
-          className: "rounded-xl bg-black/50 border border-base-border"
-        });
-        controllers.push(logScroll);
-        logScroll.contentEl.innerHTML = `<pre class="p-2.5 font-mono text-[11px] whitespace-pre-wrap">${escapeHtml(lastCommandLog)}</pre>`;
+        controllers.push(
+          cs.ui.renderCodeBlock(logHost, {
+            code: lastCommandLog,
+            title: "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0432\u044B\u0432\u043E\u0434 Compose",
+            language: "bash",
+            copyable: true,
+            wrap: true,
+            maxHeight: "160px"
+          })
+        );
       }
-      root.querySelector("#dc-btn-open")?.addEventListener("click", () => {
-        if (selectedComposePath) cs.openFile?.(selectedComposePath);
+      const mountBtn = (selector, cfg) => {
+        const host = root.querySelector(selector);
+        if (host) controllers.push(cs.ui.renderButton(host, cfg));
+      };
+      mountBtn("#dc-probe-btn-host", {
+        label: "\u21BB \u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C",
+        variant: "secondary",
+        size: "xs",
+        onClick: () => refreshState()
       });
-      root.querySelector("#dc-probe-btn")?.addEventListener("click", () => refreshState());
-      root.querySelector("#dc-btn-up")?.addEventListener("click", () => runComposeAction("up -d"));
-      root.querySelector("#dc-btn-down")?.addEventListener("click", () => runComposeAction("down"));
-      root.querySelector("#dc-btn-restart")?.addEventListener("click", () => runComposeAction("restart"));
-      root.querySelector("#dc-btn-pull")?.addEventListener("click", () => runComposeAction("pull"));
-      root.querySelector("#dc-btn-lint")?.addEventListener("click", () => runComposeValidation(true));
-      root.querySelector("#dc-btn-add")?.addEventListener("click", () => openMinimalServiceModal());
+      mountBtn("#dc-btn-open-host", {
+        label: "\u{1F4C4}",
+        title: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0444\u0430\u0439\u043B \u0432 \u0440\u0435\u0434\u0430\u043A\u0442\u043E\u0440\u0435",
+        variant: "secondary",
+        size: "xs",
+        onClick: () => {
+          if (selectedComposePath) cs.openFile?.(selectedComposePath);
+        }
+      });
+      mountBtn("#dc-btn-up-host", {
+        label: "\u25B6 Up -d",
+        variant: "outline",
+        size: "xs",
+        className: "!bg-emerald-500/20 !text-emerald-300 !border-emerald-500/30",
+        onClick: () => runComposeAction("up -d")
+      });
+      mountBtn("#dc-btn-down-host", {
+        label: "\u23F9 Down",
+        variant: "danger",
+        size: "xs",
+        onClick: () => runComposeAction("down")
+      });
+      mountBtn("#dc-btn-restart-host", {
+        label: "\u{1F504} Restart",
+        variant: "secondary",
+        size: "xs",
+        onClick: () => runComposeAction("restart")
+      });
+      mountBtn("#dc-btn-pull-host", {
+        label: "\u2B07 Pull",
+        variant: "secondary",
+        size: "xs",
+        onClick: () => runComposeAction("pull")
+      });
+      mountBtn("#dc-btn-lint-host", {
+        label: "\u2713 Test Config",
+        variant: "outline",
+        size: "xs",
+        className: "!bg-amber-500/20 !text-amber-300 !border-amber-500/30",
+        onClick: () => runComposeValidation(true)
+      });
+      mountBtn("#dc-btn-add-host", {
+        label: "+ \u0421\u0435\u0440\u0432\u0438\u0441",
+        variant: "primary",
+        size: "xs",
+        onClick: () => openMinimalServiceModal()
+      });
     };
     paint();
     refreshState();
