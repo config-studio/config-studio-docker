@@ -1,7 +1,7 @@
 {
   "id": "docker",
   "name": "Docker & Compose Studio",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Среда Docker Compose: неблокирующая проверка docker compose config со строчными предупреждениями, поддержка Local/SSH/Agent, правая Split-панель управления стеком и минимальный конструктор сервисов",
   "author": "Config Studio Team",
   "homepage": "https://github.com/config-studio/config-studio-docker",
@@ -17,7 +17,8 @@
     "fs.read",
     "fs.write",
     "terminal.exec",
-    "remote.exec"
+    "remote.exec",
+    "service:fleet-manager"
   ],
   "fileMatches": [
     "docker-compose.yml",
@@ -57,5 +58,5 @@
       { "id": "add-service", "label": "Добавить сервис" }
     ]
   },
-  "minAppVersion": "2.3.17"
+  "minAppVersion": "2.3.18"
 }

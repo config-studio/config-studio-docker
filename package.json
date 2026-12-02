@@ -1,13 +1,17 @@
 {
   "name": "config-studio-docker",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Docker & Compose Studio for Config Studio",
   "main": "main.js",
   "scripts": {
     "build": "node build.js",
     "pack": "node pack.js",
+    "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts",
     "test:ts": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@config-studio/plugin-sdk": "github:config-studio/config-studio-plugin-docs#v2.3.19"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

@@ -1,16 +1,4 @@
-export interface ExecTarget {
-  mode: 'local' | 'ssh' | 'agent';
-  hostId?: string;
-  agentUrl?: string;
-  label: string;
-}
-
-export interface ExecOutput {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-  error?: string;
-}
+export type { ExecTarget, TargetExecOutput as ExecOutput } from '@config-studio/plugin-sdk';
 
 export interface DockerAvailability {
   available: boolean;

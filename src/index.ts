@@ -1,10 +1,11 @@
+import { getCS } from '@config-studio/plugin-sdk';
 import { isComposeFile, isDockerRelatedFile, parseComposeOutline } from './compose';
 import { openMinimalServiceModal, runComposeValidation, toggleDockerSplitPanel } from './ui/dockerPanel';
 
 const PLUGIN_ID = 'docker';
 
 export function initializePlugin(manifest?: { id?: string; name?: string; version?: string }): void {
-  const cs = (typeof window !== 'undefined' ? (window as any).ConfigStudio : undefined) || (globalThis as any).ConfigStudio;
+  const cs = getCS();
   if (!cs) {
     console.warn('[Docker Studio] ConfigStudio API not found.');
     return;
@@ -14,7 +15,7 @@ export function initializePlugin(manifest?: { id?: string; name?: string; versio
   if (typeof cs.registerOutlineProvider === 'function') {
     cs.registerOutlineProvider({
       language: 'yaml',
-      parse: (content: string, filename: string) => isComposeFile(filename) ? parseComposeOutline(content) : []
+      parse: (content: string, filename: string) => (isComposeFile(filename) ? parseComposeOutline(content) : []),
     });
   }
 
@@ -28,9 +29,9 @@ export function initializePlugin(manifest?: { id?: string; name?: string; versio
     options: [
       { id: 'panel', label: 'Открыть Docker Split Panel', isDefault: true, onClick: () => toggleDockerSplitPanel() },
       { id: 'validate', label: 'Проверить docker compose config (Warning)', onClick: () => runComposeValidation(true) },
-      { id: 'add-service', label: 'Добавить сервис (name/image/net/vol)', onClick: () => openMinimalServiceModal() }
+      { id: 'add-service', label: 'Добавить сервис (name/image/net/vol)', onClick: () => openMinimalServiceModal() },
     ],
-    onClick: () => toggleDockerSplitPanel()
+    onClick: () => toggleDockerSplitPanel(),
   });
 
   // 3. Context Menu for Compose / Docker folders
@@ -40,7 +41,7 @@ export function initializePlugin(manifest?: { id?: string; name?: string; versio
     label: '🐳 Открыть в Docker & Compose Studio',
     group: 'tools',
     fileMatches: ['.yml', '.yaml', 'Dockerfile'],
-    onClick: () => toggleDockerSplitPanel()
+    onClick: () => toggleDockerSplitPanel(),
   });
 
   cs.registerContextMenu?.({
@@ -49,22 +50,24 @@ export function initializePlugin(manifest?: { id?: string; name?: string; versio
     label: '✓ Проверить docker compose config',
     group: 'tools',
     fileMatches: ['.yml', '.yaml'],
-    onClick: () => runComposeValidation(true)
+    onClick: () => {
+      void runComposeValidation(true);
+    },
   });
 
   // 4. Non-blocking Validation on Save & Open
-  cs.onFileSave?.((file: any) => {
+  cs.onFileSave?.((file) => {
     if (isDockerRelatedFile(file?.path || file?.name)) {
       runComposeValidation(false);
     }
   });
-  cs.onFileOpen?.((file: any) => {
+  cs.onFileOpen?.((file) => {
     if (isComposeFile(file?.path || file?.name)) {
       setTimeout(() => runComposeValidation(false), 180);
     }
   });
 
-  console.log('[Docker & Compose Studio v1.0.0] Loaded.');
+  console.log('[Docker & Compose Studio v1.0.4] Loaded.');
 }
 
 if (typeof window !== 'undefined') {

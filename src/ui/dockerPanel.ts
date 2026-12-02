@@ -1,3 +1,4 @@
+import { encodeUtf8Base64, escapeHtml, getCS, shellQuote, type ExecTarget } from '@config-studio/plugin-sdk';
 import {
   appendMinimalService,
   isComposeFile,
@@ -5,8 +6,7 @@ import {
   parseDockerComposeErrors,
   parseDockerPsJsonLines
 } from '../compose';
-import { checkDockerAvailability, executeOnTarget, listExecTargets } from '../exec';
-import { ComposeWarning, ContainerInfo, DockerAvailability, ExecTarget } from '../types';
+import { ComposeWarning, ContainerInfo, DockerAvailability } from '../types';
 
 const PLUGIN_ID = 'docker';
 let panelOpen = false;
@@ -17,20 +17,34 @@ let discoveredStacks: string[] = [];
 let selectedComposePath = '';
 let lastCommandLog = '';
 
-function escapeHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-function shellQuote(val: string): string {
-  return `'${val.replace(/'/g, "'\\''")}'`;
-}
-
-function encodeUtf8Base64(text: string): string {
-  if (typeof btoa !== 'function' || typeof TextEncoder === 'undefined') return '';
-  const bytes = new TextEncoder().encode(text);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
+async function checkDockerAvailability(pluginId: string, target: ExecTarget): Promise<DockerAvailability> {
+  const cs = getCS();
+  if (!cs) {
+    return { available: false, composeAvailable: false, versionText: '', error: 'ConfigStudio API недоступен' };
+  }
+  try {
+    const res = await cs.targets.exec(
+      pluginId,
+      target,
+      'command -v docker >/dev/null 2>&1 && docker --version && docker compose version'
+    );
+    if (res.exitCode !== 0) {
+      return {
+        available: false,
+        composeAvailable: false,
+        versionText: '',
+        error: res.stderr || res.error || 'Docker CLI или plugin compose не найден на машине',
+      };
+    }
+    const lines = res.stdout.trim().split('\n').filter(Boolean);
+    return {
+      available: true,
+      composeAvailable: lines.length >= 2 || /compose/i.test(res.stdout),
+      versionText: lines.join(' • '),
+    };
+  } catch (err: any) {
+    return { available: false, composeAvailable: false, versionText: '', error: err?.message || String(err) };
+  }
 }
 
 function getShellEscapedDir(composePath: string): string {
@@ -40,17 +54,17 @@ function getShellEscapedDir(composePath: string): string {
 }
 
 export async function runComposeValidation(showToast = false): Promise<ComposeWarning[]> {
-  const cs = (typeof window !== 'undefined' ? (window as any).ConfigStudio : undefined) || (globalThis as any).ConfigStudio;
+  const cs = getCS();
   const editor = cs?.getEditor?.();
   const monaco = cs?.getMonaco?.();
   const model = editor?.getModel?.();
   const file = cs?.getActiveFile?.();
-  if (!editor || !monaco || !model || !file || !isComposeFile(file.path || file.name)) return [];
+  if (!cs || !editor || !monaco || !model || !file || !isComposeFile(file.path || file.name)) return [];
 
   const content = model.getValue();
   const offlineWarnings = lintComposeOffline(content);
 
-  const targets = await listExecTargets(PLUGIN_ID);
+  const targets = await cs.targets.list(PLUGIN_ID);
   const target = selectedTarget || targets[0];
   let cliWarnings: ComposeWarning[] = [];
 
@@ -62,7 +76,7 @@ export async function runComposeValidation(showToast = false): Promise<ComposeWa
       const cmd = b64
         ? `printf '%s' ${shellQuote(b64)} | base64 -d | docker compose -f - config --quiet`
         : `docker compose -f ${shellQuote(file.path || file.name)} config --quiet`;
-      const res = await executeOnTarget(PLUGIN_ID, target, cmd);
+      const res = await cs.targets.exec(PLUGIN_ID, target, cmd);
       if (res.exitCode !== 0) {
         cliWarnings = parseDockerComposeErrors(res.stderr || res.stdout || res.error || '');
       }
@@ -93,7 +107,8 @@ export async function runComposeValidation(showToast = false): Promise<ComposeWa
 }
 
 export function openMinimalServiceModal(onUpdated?: () => void): void {
-  const cs = (typeof window !== 'undefined' ? (window as any).ConfigStudio : undefined) || (globalThis as any).ConfigStudio;
+  const cs = getCS();
+  if (!cs) return;
   const controllers: Array<{ destroy?: () => void }> = [];
   const cleanup = () => {
     while (controllers.length > 0) controllers.pop()?.destroy?.();
@@ -177,7 +192,8 @@ export function openMinimalServiceModal(onUpdated?: () => void): void {
 }
 
 export async function toggleDockerSplitPanel(): Promise<void> {
-  const cs = (typeof window !== 'undefined' ? (window as any).ConfigStudio : undefined) || (globalThis as any).ConfigStudio;
+  const cs = getCS();
+  if (!cs) return;
   panelOpen = !panelOpen;
 
   cs.toggleSplitPanel({
@@ -191,8 +207,9 @@ export async function toggleDockerSplitPanel(): Promise<void> {
 }
 
 async function renderDockerPanel(container: HTMLElement): Promise<void> {
-  const cs = (typeof window !== 'undefined' ? (window as any).ConfigStudio : undefined) || (globalThis as any).ConfigStudio;
-  const targets = await listExecTargets(PLUGIN_ID);
+  const cs = getCS();
+  if (!cs) return;
+  const targets = await cs.targets.list(PLUGIN_ID);
   if (!selectedTarget) selectedTarget = targets[0];
 
   const activeFile = cs?.getActiveFile?.();
@@ -201,8 +218,10 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
   }
 
   try {
-    const settings = await cs.getPluginSettings?.(PLUGIN_ID).catch(() => ({})) || {};
-    const patterns = (settings.composeSearchPatterns || '**/docker-compose.yml,**/docker-compose.yaml,**/compose.yml,**/compose.yaml')
+    const settings: Record<string, any> = (await cs.getPluginSettings?.(PLUGIN_ID).catch(() => ({}))) || {};
+    const patterns = String(
+      settings.composeSearchPatterns || '**/docker-compose.yml,**/docker-compose.yaml,**/compose.yml,**/compose.yaml'
+    )
       .split(',')
       .map((s: string) => s.trim())
       .filter(Boolean);
@@ -225,7 +244,7 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
       const cmd = selectedComposePath
         ? `docker compose ${fileFlag} ps --format json 2>/dev/null || docker ps --format '{{json .}}'`
         : `docker ps --format '{{json .}}'`;
-      const ps = await executeOnTarget(PLUGIN_ID, selectedTarget!, cmd);
+      const ps = await cs.targets.exec(PLUGIN_ID, selectedTarget!, cmd);
       containers = parseDockerPsJsonLines(ps.stdout);
     } else {
       containers = [];
@@ -248,7 +267,7 @@ async function renderDockerPanel(container: HTMLElement): Promise<void> {
     const cmd = `cd ${shellQuote(dir)} && docker compose -f ${shellQuote(baseName)} ${subCmd}`;
     lastCommandLog = `$ ${cmd}\nВыполняется...`;
     paint();
-    const res = await executeOnTarget(PLUGIN_ID, selectedTarget, cmd);
+    const res = await cs.targets.exec(PLUGIN_ID, selectedTarget, cmd);
     lastCommandLog = `$ ${cmd}\nExit: ${res.exitCode}\n${res.stdout}\n${res.stderr}`.trim();
     await refreshState();
   };

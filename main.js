@@ -24,6 +24,32 @@ var ConfigStudioCustomPlugin = (() => {
     initializePlugin: () => initializePlugin
   });
 
+  // node_modules/@config-studio/plugin-sdk/dist/index.mjs
+  function getCS() {
+    if (typeof window !== "undefined" && window.ConfigStudio) {
+      return window.ConfigStudio;
+    }
+    return globalThis.ConfigStudio;
+  }
+  function shellQuote(value) {
+    return `'${String(value ?? "").replace(/'/g, `'\\''`)}'`;
+  }
+  function getNodeBuffer() {
+    return globalThis.Buffer;
+  }
+  function encodeUtf8Base64(text) {
+    const buf = getNodeBuffer();
+    if (buf && typeof btoa === "undefined") {
+      return buf.from(text, "utf8").toString("base64");
+    }
+    const bytes = new TextEncoder().encode(text);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  }
+
   // src/compose.ts
   function isComposeFile(pathOrName) {
     if (!pathOrName) return false;
@@ -180,62 +206,26 @@ networks:
     return list;
   }
 
-  // src/exec.ts
-  async function listExecTargets(pluginId) {
-    const targets = [{ mode: "local", label: "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u0445\u043E\u0441\u0442 (Workspace)" }];
-    const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
-    if (!cs) return targets;
-    try {
-      const fleet = cs.services?.getOptional ? await cs.services.getOptional("fleet-manager", pluginId) : null;
-      if (fleet && typeof fleet.getServers === "function") {
-        for (const srv of fleet.getServers() || []) {
-          if (srv.id === "localhost") continue;
-          if (srv.connection?.agent?.enabled && srv.connection.agent.url) {
-            targets.push({ mode: "agent", hostId: srv.id, agentUrl: srv.connection.agent.url, label: `\u26A1 Agent: ${srv.name || srv.id}` });
-          } else if (srv.connection?.ssh?.enabled) {
-            targets.push({ mode: "ssh", hostId: srv.id, label: `\u{1F511} SSH: ${srv.name || srv.id}` });
-          }
-        }
-      }
-    } catch (_) {
-    }
-    try {
-      for (const h of cs.ssh?.list ? cs.ssh.list() : []) {
-        if (!targets.some((t) => t.hostId === h.id)) {
-          targets.push({ mode: "ssh", hostId: h.id, label: `\u{1F511} SSH: ${h.name || h.host}` });
-        }
-      }
-    } catch (_) {
-    }
-    return targets;
-  }
-  async function executeOnTarget(pluginId, target, shellCmd) {
-    const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
-    if (!cs) return { exitCode: 1, stdout: "", stderr: "ConfigStudio API \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D" };
-    if (target.mode === "local") {
-      const res2 = await cs.exec({ pluginId, command: "sh", args: ["-c", shellCmd] });
-      return { exitCode: res2.exitCode ?? 0, stdout: res2.stdout || "", stderr: res2.stderr || "", error: res2.error };
-    }
-    if (target.mode === "agent" && target.agentUrl) {
-      const res2 = await fetch("/api/remote-proxy/api/plugins/exec", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-ConfigStudio-Web": "1", "X-Remote-Target": target.agentUrl },
-        body: JSON.stringify({ pluginId, command: "sh", args: ["-c", shellCmd], confirmed: true })
-      });
-      const data2 = await res2.json();
-      return { exitCode: data2.exitCode ?? (res2.ok ? 0 : 1), stdout: data2.stdout || "", stderr: data2.stderr || data2.error || "", error: data2.error };
-    }
-    const res = await fetch("/api/ssh/exec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-ConfigStudio-Web": "1" },
-      body: JSON.stringify({ hostId: target.hostId, cmd: shellCmd, timeoutSec: 30 })
-    });
-    const data = await res.json();
-    return { exitCode: data.exitCode ?? (res.ok ? 0 : 1), stdout: data.stdout || "", stderr: data.stderr || data.error || "", error: data.error };
-  }
+  // src/ui/dockerPanel.ts
+  var PLUGIN_ID = "docker";
+  var panelOpen = false;
+  var selectedTarget = null;
+  var dockerStatus = null;
+  var containers = [];
+  var discoveredStacks = [];
+  var selectedComposePath = "";
+  var lastCommandLog = "";
   async function checkDockerAvailability(pluginId, target) {
+    const cs = getCS();
+    if (!cs) {
+      return { available: false, composeAvailable: false, versionText: "", error: "ConfigStudio API \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D" };
+    }
     try {
-      const res = await executeOnTarget(pluginId, target, "command -v docker >/dev/null 2>&1 && docker --version && docker compose version");
+      const res = await cs.targets.exec(
+        pluginId,
+        target,
+        "command -v docker >/dev/null 2>&1 && docker --version && docker compose version"
+      );
       if (res.exitCode !== 0) {
         return {
           available: false,
@@ -251,28 +241,8 @@ networks:
         versionText: lines.join(" \u2022 ")
       };
     } catch (err) {
-      return { available: false, composeAvailable: false, versionText: "", error: err.message || String(err) };
+      return { available: false, composeAvailable: false, versionText: "", error: err?.message || String(err) };
     }
-  }
-
-  // src/ui/dockerPanel.ts
-  var PLUGIN_ID = "docker";
-  var panelOpen = false;
-  var selectedTarget = null;
-  var dockerStatus = null;
-  var containers = [];
-  var discoveredStacks = [];
-  var selectedComposePath = "";
-  var lastCommandLog = "";
-  function shellQuote(val) {
-    return `'${val.replace(/'/g, "'\\''")}'`;
-  }
-  function encodeUtf8Base64(text) {
-    if (typeof btoa !== "function" || typeof TextEncoder === "undefined") return "";
-    const bytes = new TextEncoder().encode(text);
-    let bin = "";
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin);
   }
   function getShellEscapedDir(composePath) {
     const parts = composePath.replace(/\\/g, "/").split("/");
@@ -280,15 +250,15 @@ networks:
     return parts.join("/") || ".";
   }
   async function runComposeValidation(showToast = false) {
-    const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
+    const cs = getCS();
     const editor = cs?.getEditor?.();
     const monaco = cs?.getMonaco?.();
     const model = editor?.getModel?.();
     const file = cs?.getActiveFile?.();
-    if (!editor || !monaco || !model || !file || !isComposeFile(file.path || file.name)) return [];
+    if (!cs || !editor || !monaco || !model || !file || !isComposeFile(file.path || file.name)) return [];
     const content = model.getValue();
     const offlineWarnings = lintComposeOffline(content);
-    const targets = await listExecTargets(PLUGIN_ID);
+    const targets = await cs.targets.list(PLUGIN_ID);
     const target = selectedTarget || targets[0];
     let cliWarnings = [];
     try {
@@ -297,7 +267,7 @@ networks:
       if (avail.available && avail.composeAvailable) {
         const b64 = encodeUtf8Base64(content);
         const cmd = b64 ? `printf '%s' ${shellQuote(b64)} | base64 -d | docker compose -f - config --quiet` : `docker compose -f ${shellQuote(file.path || file.name)} config --quiet`;
-        const res = await executeOnTarget(PLUGIN_ID, target, cmd);
+        const res = await cs.targets.exec(PLUGIN_ID, target, cmd);
         if (res.exitCode !== 0) {
           cliWarnings = parseDockerComposeErrors(res.stderr || res.stdout || res.error || "");
         }
@@ -326,7 +296,8 @@ networks:
     return allWarnings;
   }
   function openMinimalServiceModal(onUpdated) {
-    const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
+    const cs = getCS();
+    if (!cs) return;
     const controllers = [];
     const cleanup = () => {
       while (controllers.length > 0) controllers.pop()?.destroy?.();
@@ -403,7 +374,8 @@ networks:
     );
   }
   async function toggleDockerSplitPanel() {
-    const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
+    const cs = getCS();
+    if (!cs) return;
     panelOpen = !panelOpen;
     cs.toggleSplitPanel({
       id: "docker-compose-split-panel",
@@ -415,8 +387,9 @@ networks:
     });
   }
   async function renderDockerPanel(container) {
-    const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
-    const targets = await listExecTargets(PLUGIN_ID);
+    const cs = getCS();
+    if (!cs) return;
+    const targets = await cs.targets.list(PLUGIN_ID);
     if (!selectedTarget) selectedTarget = targets[0];
     const activeFile = cs?.getActiveFile?.();
     if (!selectedComposePath && activeFile && isComposeFile(activeFile.path || activeFile.name)) {
@@ -424,7 +397,9 @@ networks:
     }
     try {
       const settings = await cs.getPluginSettings?.(PLUGIN_ID).catch(() => ({})) || {};
-      const patterns = (settings.composeSearchPatterns || "**/docker-compose.yml,**/docker-compose.yaml,**/compose.yml,**/compose.yaml").split(",").map((s) => s.trim()).filter(Boolean);
+      const patterns = String(
+        settings.composeSearchPatterns || "**/docker-compose.yml,**/docker-compose.yaml,**/compose.yml,**/compose.yaml"
+      ).split(",").map((s) => s.trim()).filter(Boolean);
       const res = await cs.fs?.batchRead?.({ patterns, maxFiles: 50 });
       discoveredStacks = Object.keys(res?.files || {});
       if (!selectedComposePath && discoveredStacks.length > 0) {
@@ -441,7 +416,7 @@ networks:
       if (dockerStatus.available) {
         const fileFlag = selectedComposePath ? `-f ${shellQuote(selectedComposePath)}` : "";
         const cmd = selectedComposePath ? `docker compose ${fileFlag} ps --format json 2>/dev/null || docker ps --format '{{json .}}'` : `docker ps --format '{{json .}}'`;
-        const ps = await executeOnTarget(PLUGIN_ID, selectedTarget, cmd);
+        const ps = await cs.targets.exec(PLUGIN_ID, selectedTarget, cmd);
         containers = parseDockerPsJsonLines(ps.stdout);
       } else {
         containers = [];
@@ -464,7 +439,7 @@ networks:
       lastCommandLog = `$ ${cmd}
 \u0412\u044B\u043F\u043E\u043B\u043D\u044F\u0435\u0442\u0441\u044F...`;
       paint();
-      const res = await executeOnTarget(PLUGIN_ID, selectedTarget, cmd);
+      const res = await cs.targets.exec(PLUGIN_ID, selectedTarget, cmd);
       lastCommandLog = `$ ${cmd}
 Exit: ${res.exitCode}
 ${res.stdout}
@@ -673,7 +648,7 @@ ${res.stderr}`.trim();
   // src/index.ts
   var PLUGIN_ID2 = "docker";
   function initializePlugin(manifest) {
-    const cs = (typeof window !== "undefined" ? window.ConfigStudio : void 0) || globalThis.ConfigStudio;
+    const cs = getCS();
     if (!cs) {
       console.warn("[Docker Studio] ConfigStudio API not found.");
       return;
@@ -711,7 +686,9 @@ ${res.stderr}`.trim();
       label: "\u2713 \u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C docker compose config",
       group: "tools",
       fileMatches: [".yml", ".yaml"],
-      onClick: () => runComposeValidation(true)
+      onClick: () => {
+        void runComposeValidation(true);
+      }
     });
     cs.onFileSave?.((file) => {
       if (isDockerRelatedFile(file?.path || file?.name)) {
@@ -723,7 +700,7 @@ ${res.stderr}`.trim();
         setTimeout(() => runComposeValidation(false), 180);
       }
     });
-    console.log("[Docker & Compose Studio v1.0.0] Loaded.");
+    console.log("[Docker & Compose Studio v1.0.4] Loaded.");
   }
   if (typeof window !== "undefined") {
     initializePlugin();
